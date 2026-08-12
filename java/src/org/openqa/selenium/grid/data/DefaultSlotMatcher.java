@@ -56,6 +56,14 @@ public class DefaultSlotMatcher implements SlotMatcher, Serializable {
   public static final List<String> MANDATORY_CAPABILITIES =
       List.of("platformName", "browserName", "browserVersion");
 
+  /**
+   * Determines whether {@code stereotype} is an acceptable match for a new session request carrying
+   * {@code capabilities}, per the class-level matching rules described above.
+   *
+   * @param stereotype the capabilities declared by a candidate {@link Slot}
+   * @param capabilities the capabilities requested for a new session
+   * @return {@code true} if the stereotype may serve the request
+   */
   @Override
   public boolean matches(Capabilities stereotype, Capabilities capabilities) {
 
@@ -72,6 +80,10 @@ public class DefaultSlotMatcher implements SlotMatcher, Serializable {
     }
 
     if (!extensionCapabilitiesMatch(stereotype, capabilities)) {
+      return false;
+    }
+
+    if (!automationNameMatch(stereotype, capabilities)) {
       return false;
     }
 
@@ -186,6 +198,21 @@ public class DefaultSlotMatcher implements SlotMatcher, Serializable {
             })
         .reduce(Boolean::logicalAnd)
         .orElse(true);
+  }
+
+  private Boolean automationNameMatch(Capabilities stereotype, Capabilities capabilities) {
+    /*
+     A stereotype with no Appium-related capabilities at all has no relationship to a
+     requested automationName, so it should not match.
+    */
+    boolean stereotypeIsAppiumAware =
+        stereotype.getCapabilityNames().stream()
+            .anyMatch(name -> name.contains("platformVersion") || name.startsWith("appium:"));
+    if (stereotypeIsAppiumAware) {
+      return true;
+    }
+    return capabilities.getCapabilityNames().stream()
+        .noneMatch(name -> name.equals("automationName") || name.endsWith(":automationName"));
   }
 
   public static Boolean matchConditionToRemoveCapability(Capabilities capabilities) {
